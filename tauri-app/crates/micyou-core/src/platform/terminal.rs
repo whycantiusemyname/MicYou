@@ -145,6 +145,8 @@ mod tests {
 
         assert_eq!(find_exact_file(&dir, "micyou-cli.exe"), None);
 
+        // Overwriting an existing file on Windows preserves its original casing.
+        fs::remove_file(dir.join("MicYou-CLI.exe")).expect("remove case-variant fixture");
         let cli = dir.join("micyou-cli.exe");
         fs::write(&cli, b"cli").expect("CLI fixture should be written");
         assert_eq!(find_exact_file(&dir, "micyou-cli.exe"), Some(cli));
