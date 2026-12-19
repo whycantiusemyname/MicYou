@@ -25,7 +25,19 @@ use std::sync::Arc;
 
 const BUFFER_HEADROOM_MS: usize = 300;
 const MS_PER_SECOND: usize = 1000;
-const MIN_BUFFER_SIZE: usize = 16384;
+
+/// Size in whole interleaved frames. A fixed sample floor would override
+/// short durations (16,384 samples used to mean 171 ms at 48 kHz stereo).
+fn ring_samples(rate: u32, channels: usize, ms: usize) -> usize {
+    (rate as usize * ms / MS_PER_SECOND).max(1) * channels
+}
+
+#[test]
+fn short_output_buffers_are_frame_aligned() {
+    assert_eq!(ring_samples(48_000, 2, 20), 1_920);
+    assert_eq!(ring_samples(48_000, 2, 300), 28_800);
+    assert_eq!(ring_samples(44_100, 1, 30), 1_323);
+}
 
 pub struct RubatoResampler {
     resampler: Async<f32>,
@@ -369,11 +381,11 @@ impl AudioOutputManager {
                 self.monitor_resampler = None;
             }
 
-            let buffer_size = (self.monitor_device_sample_rate as usize
-                * self.monitor_device_channels
-                * self.buffer_headroom_ms)
-                / MS_PER_SECOND;
-            let ring_buffer = HeapRb::<f32>::new(buffer_size.max(MIN_BUFFER_SIZE));
+            let ring_buffer = HeapRb::<f32>::new(ring_samples(
+                self.monitor_device_sample_rate,
+                self.monitor_device_channels,
+                self.buffer_headroom_ms,
+            ));
             let (producer, mut consumer) = ring_buffer.split();
 
             self.monitor_producer = Some(producer);
@@ -615,11 +627,12 @@ impl AudioOutputManager {
 
         // Initialize a ring buffer with configurable headroom — larger values
         // tolerate jitter better but add latency, smaller values reduce latency
-        self.buffer_headroom_ms = buffer_headroom_ms.clamp(100, 1200);
-        let buffer_size =
-            (self.device_sample_rate as usize * self.device_channels * self.buffer_headroom_ms)
-                / MS_PER_SECOND;
-        let ring_buffer = HeapRb::<f32>::new(buffer_size.max(MIN_BUFFER_SIZE));
+        self.buffer_headroom_ms = buffer_headroom_ms.clamp(20, 1200);
+        let ring_buffer = HeapRb::<f32>::new(ring_samples(
+            self.device_sample_rate,
+            self.device_channels,
+            self.buffer_headroom_ms,
+        ));
         let (producer, mut consumer) = ring_buffer.split();
 
         self.producer = Some(producer);

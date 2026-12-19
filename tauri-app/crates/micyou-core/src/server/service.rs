@@ -204,10 +204,9 @@ fn output_buffer_ms(state: &ServerState) -> usize {
     state
         .dsp_settings
         .read()
-        .map(|s| (s.output_buffer_ms as usize).clamp(100, 1200))
-        .unwrap_or_else(|poisoned| {
-            (poisoned.into_inner().output_buffer_ms as usize).clamp(100, 1200)
-        })
+        .unwrap_or_else(|p| p.into_inner())
+        .output_buffer_ms
+        .clamp(20, 1200) as usize
 }
 
 /// Open the persistent output device with the saved preferences. The GUI

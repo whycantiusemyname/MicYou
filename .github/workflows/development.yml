@@ -2,7 +2,7 @@ name: Development Build
 
 on:
   push:
-    branches: [ "main", "master", "develop" ]
+    branches: [ "main", "master", "develop", "adjustable-audio-latency" ]
   pull_request:
     branches: [ "main", "master", "develop" ]
   workflow_dispatch:
@@ -10,6 +10,7 @@ on:
 jobs:
   # ----------------- Android Debug 构建 -----------------
   build-android:
+    if: github.ref != 'refs/heads/adjustable-audio-latency'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -57,6 +58,22 @@ jobs:
         path: ci-artifacts/MicYou-Android-${{ steps.version.outputs.version }}.apk
         if-no-files-found: ignore
 
+  test-windows-audio:
+    if: github.ref == 'refs/heads/adjustable-audio-latency'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: tauri-app -> target
+        key: audio-tests
+    - name: Test receiver and audio buffers
+      working-directory: tauri-app
+      run: cargo test --locked -p micyou-audio -p micyou-core --lib
+
   # ----------------- Tauri Windows 构建 -----------------
   build-tauri-windows:
     runs-on: windows-latest
@@ -96,6 +113,23 @@ jobs:
     - name: Build Tauri App (Windows)
       run: bun run tauri build --no-bundle
       working-directory: tauri-app
+    - name: Stage Windows binaries without running the driver installer
+      if: github.ref == 'refs/heads/adjustable-audio-latency'
+      working-directory: tauri-app
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Path ../windows-standalone | Out-Null
+        Copy-Item target/release/micyou.exe ../windows-standalone/
+        foreach ($tool in 'micyou-cli','micyou-tui') {
+          Copy-Item "src-tauri/binaries/$tool-x86_64-pc-windows-msvc.exe" "../windows-standalone/$tool.exe"
+        }
+        Copy-Item -Recurse src-tauri/resources ../windows-standalone/resources
+    - uses: actions/upload-artifact@v7
+      if: github.ref == 'refs/heads/adjustable-audio-latency'
+      with:
+        name: MicYou-Windows-x64-adjustable-buffers
+        path: windows-standalone/
+        if-no-files-found: error
     - name: Build Inno Setup Installer
       shell: pwsh
       working-directory: tauri-app
@@ -122,6 +156,7 @@ jobs:
 
   # ----------------- Tauri macOS 构建 (arm64 + x86_64) -----------------
   build-tauri-macos:
+    if: github.ref != 'refs/heads/adjustable-audio-latency'
     strategy:
       fail-fast: false
       matrix:
@@ -189,6 +224,7 @@ jobs:
 
   # ----------------- Tauri Linux 构建 -----------------
   build-tauri-linux:
+    if: github.ref != 'refs/heads/adjustable-audio-latency'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7

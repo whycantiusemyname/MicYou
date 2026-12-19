@@ -29,6 +29,7 @@ const DEFAULT_AUDIO_SETTINGS = () => ({
   agcDecay: 50,
   vadEnabled: false,
   vadThreshold: -40,
+  prebufferMs: 100,
   outputBufferMs: 300,
   processingChain: ['AEC', 'NoiseReduction', 'Dereverb', 'Equalizer', 'Amplifier', 'AGC', 'VAD'],
   equalizer: {
@@ -112,6 +113,7 @@ async function syncSettingsToBackend() {
         agcDecay: settings.agcDecay,
         vadEnabled: settings.vadEnabled,
         vadThreshold: settings.vadThreshold,
+        prebufferMs: settings.prebufferMs,
         outputBufferMs: settings.outputBufferMs,
         processingChain: isAecSupported.value
           ? settings.processingChain

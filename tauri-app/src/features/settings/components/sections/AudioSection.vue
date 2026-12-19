@@ -277,6 +277,24 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- Startup prebuffer -->
+    <div class="bg-surface-bright rounded-2xl p-4 shadow-xs">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="font-medium text-on-surface">{{ $t('settings.audioParams.prebuffer') }}</span>
+          <p class="text-xs text-on-surface-variant mt-0.5">{{ $t('settings.audioParams.prebufferDesc') }}</p>
+        </div>
+        <span class="text-xs w-14 text-right text-on-surface-variant font-medium whitespace-nowrap">
+          {{ settings.prebufferMs }} ms
+        </span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-[10px] text-on-surface-variant shrink-0">{{ $t('settings.audioParams.bufferLow') }}</span>
+        <MD3Slider :min="0" :max="100" :step="5" v-model="settings.prebufferMs" />
+        <span class="text-[10px] text-on-surface-variant shrink-0">{{ $t('settings.audioParams.bufferHigh') }}</span>
+      </div>
+    </div>
+
     <!-- Output Buffer Size -->
     <div class="bg-surface-bright rounded-2xl p-4 shadow-xs">
       <div class="flex items-center justify-between">
@@ -290,7 +308,7 @@ onUnmounted(() => {
       </div>
       <div class="flex items-center gap-3">
         <span class="text-[10px] text-on-surface-variant shrink-0">{{ $t('settings.audioParams.bufferLow') }}</span>
-        <MD3Slider :min="100" :max="1200" :step="100" v-model="settings.outputBufferMs" />
+        <MD3Slider :min="20" :max="1200" :step="10" v-model="settings.outputBufferMs" />
         <span class="text-[10px] text-on-surface-variant shrink-0">{{ $t('settings.audioParams.bufferHigh') }}</span>
       </div>
     </div>

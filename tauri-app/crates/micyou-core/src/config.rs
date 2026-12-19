@@ -219,6 +219,23 @@ pub(crate) fn validate_web_allowed_origins(origins: &[String]) -> Result<(), Str
     Ok(())
 }
 
+#[test]
+fn buffer_settings_are_backward_compatible_and_bounded() {
+    let mut saved = serde_json::to_value(AudioDspSettings::default()).unwrap();
+    saved.as_object_mut().unwrap().remove("prebufferMs");
+    let legacy: AudioDspSettings = serde_json::from_value(saved.clone()).unwrap();
+    assert_eq!((legacy.prebuffer_ms, legacy.output_buffer_ms), (100, 300));
+    saved["prebufferMs"] = serde_json::json!(5);
+    saved["outputBufferMs"] = serde_json::json!(30);
+    let mut custom: AudioDspSettings = serde_json::from_value(saved).unwrap();
+    custom.normalize();
+    assert_eq!((custom.prebuffer_ms, custom.output_buffer_ms), (5, 30));
+    custom.prebuffer_ms = u32::MAX;
+    custom.output_buffer_ms = 0;
+    custom.normalize();
+    assert_eq!((custom.prebuffer_ms, custom.output_buffer_ms), (100, 20));
+}
+
 #[cfg(test)]
 mod web_origin_tests {
     use super::*;

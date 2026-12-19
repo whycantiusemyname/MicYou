@@ -72,7 +72,11 @@ pub struct AudioDspSettings {
     pub vad_threshold: f32, // dB, -100..0
     pub aec_enabled: bool,
 
-    /// Output playback ring buffer headroom in milliseconds (100..1200).
+    /// Audio to collect at the start of each session, in milliseconds.
+    #[serde(default = "default_prebuffer_ms")]
+    pub prebuffer_ms: u32,
+
+    /// Output playback ring buffer headroom in milliseconds (20..1200).
     #[serde(default = "default_output_buffer_ms")]
     pub output_buffer_ms: u32,
 
@@ -98,7 +102,8 @@ impl Default for AudioDspSettings {
             vad_enabled: false,
             vad_threshold: -40.0,
             aec_enabled: false,
-            output_buffer_ms: 300,
+            prebuffer_ms: default_prebuffer_ms(),
+            output_buffer_ms: default_output_buffer_ms(),
             processing_chain: vec![
                 "AEC".to_string(),
                 "NoiseReduction".to_string(),
@@ -115,6 +120,8 @@ impl Default for AudioDspSettings {
 
 impl AudioDspSettings {
     pub fn normalize(&mut self) {
+        self.prebuffer_ms = self.prebuffer_ms.min(100);
+        self.output_buffer_ms = self.output_buffer_ms.clamp(20, 1200);
         if !matches!(self.ns_type.as_str(), "PureVox" | "RNNoise" | "Speexdsp") {
             self.ns_type = Self::default().ns_type;
         }
@@ -145,6 +152,10 @@ impl AudioDspSettings {
         self.aec_enabled = false;
         true
     }
+}
+
+pub fn default_prebuffer_ms() -> u32 {
+    100
 }
 
 /// Default output playback buffer headroom in milliseconds.

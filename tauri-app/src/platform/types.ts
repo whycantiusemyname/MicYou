@@ -80,6 +80,7 @@ export interface AudioDspSettings {
   vadEnabled: boolean;
   vadThreshold: number;
   aecEnabled: boolean;
+  prebufferMs: number;
   outputBufferMs: number;
   processingChain: string[];
   equalizer: EqualizerConfig;

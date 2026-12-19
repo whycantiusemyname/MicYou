@@ -963,7 +963,7 @@ impl TuiApp {
                         .fg(theme.tertiary.to_color())
                         .add_modifier(Modifier::BOLD),
                 ),
-                Span::raw(bar(self.settings.output_buffer_ms as f32, 100.0, 1200.0)),
+                Span::raw(bar(self.settings.output_buffer_ms as f32, 20.0, 1200.0)),
             ])),
         ];
         let list = List::new(items)
@@ -1487,7 +1487,7 @@ fn handle_key(app: &mut TuiApp, key: KeyEvent, state: &ServerState) -> bool {
                     0 => app.settings.gain = (app.settings.gain - 1.0).clamp(-50.0, 50.0),
                     6 => {
                         app.settings.output_buffer_ms =
-                            (app.settings.output_buffer_ms.saturating_sub(100)).clamp(100, 1200);
+                            app.settings.output_buffer_ms.saturating_sub(10).clamp(20, 1200);
                     }
                     _ => {}
                 }
@@ -1513,7 +1513,7 @@ fn handle_key(app: &mut TuiApp, key: KeyEvent, state: &ServerState) -> bool {
                     0 => app.settings.gain = (app.settings.gain + 1.0).clamp(-50.0, 50.0),
                     6 => {
                         app.settings.output_buffer_ms =
-                            (app.settings.output_buffer_ms + 100).clamp(100, 1200);
+                            app.settings.output_buffer_ms.saturating_add(10).clamp(20, 1200);
                     }
                     _ => {}
                 }

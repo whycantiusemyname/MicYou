@@ -294,7 +294,14 @@ fn run(pipeline: Pipeline) {
     // Attach the plugin DSP stage (runs at the legacy "Plugins" node and
     // at per-plugin "Plugin:<id>" nodes, issue #347).
     dsp_processor.set_external_hook(Some(plugins.dsp_hook()));
-    let mut jb = JitterBuffer::new(12);
+    // The first batch must fit the output queue even when only the output
+    // slider has been lowered. Pick up both settings at receiver start.
+    let prebuffer_ms = dsp_settings
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .prebuffer_ms
+        .min(output_buffer_ms as u32);
+    let mut jb = JitterBuffer::with_prebuffer(12, prebuffer_ms);
     let mut decoder = StreamDecoder::default();
     let mut pcm_f32 = Vec::new();
     let mut frame_counter: u32 = 0;

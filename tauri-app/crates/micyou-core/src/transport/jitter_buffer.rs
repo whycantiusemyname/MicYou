@@ -23,9 +23,6 @@ const MAX_RETIRED_SESSION_IDS: usize = 32;
 // Leaves ample reordering/FEC headroom (2.5 s of 20 ms Opus frames) without
 // retaining unbounded audio.
 const MAX_BUFFERED_PACKETS: usize = 128;
-/// Audio buffered before playback starts. Counted in time, not packets:
-/// Opus frames are 20 ms while legacy PCM packets were about 7 ms.
-const PREBUFFER_US: u64 = 100_000;
 /// Duration assumed for a packet whose length cannot be determined, matching
 /// legacy PCM clients (15 of them make the old 15-packet prebuffer).
 const FALLBACK_PACKET_US: u64 = 7_000;
@@ -67,6 +64,8 @@ pub struct JitterBuffer {
     expected_sequence_number: i32,
     initialized: bool,
     fec_group_size: i32,
+    // Count time, not packets: Opus and PCM have different frame sizes.
+    prebuffer_us: u64,
     prebuffered: bool,
     current_session_id: i64,
     retired_session_ids: VecDeque<i64>,
@@ -77,6 +76,10 @@ pub struct JitterBuffer {
 
 impl JitterBuffer {
     pub fn new(fec_group_size: i32) -> Self {
+        Self::with_prebuffer(fec_group_size, micyou_audio::dsp::default_prebuffer_ms())
+    }
+
+    pub fn with_prebuffer(fec_group_size: i32, prebuffer_ms: u32) -> Self {
         Self {
             buffer: BTreeMap::new(),
             fec_packets: BTreeMap::new(),
@@ -86,6 +89,7 @@ impl JitterBuffer {
             expected_sequence_number: 0,
             initialized: false,
             fec_group_size,
+            prebuffer_us: u64::from(prebuffer_ms.min(100)) * 1_000,
             prebuffered: false,
             current_session_id: 0,
             retired_session_ids: VecDeque::with_capacity(MAX_RETIRED_SESSION_IDS),
@@ -279,7 +283,7 @@ impl JitterBuffer {
                         .unwrap_or(FALLBACK_PACKET_US)
                 })
                 .sum();
-            if buffered_us < PREBUFFER_US {
+            if buffered_us < self.prebuffer_us {
                 return None;
             }
             self.prebuffered = true;
@@ -1193,6 +1197,28 @@ mod tests {
         assert_eq!(packet_duration_us(&opus), Some(40_000));
         opus.buffer.clear();
         assert_eq!(packet_duration_us(&opus), None);
+    }
+
+    #[test]
+    fn pcm_prebuffer_is_configurable_and_survives_session_changes() {
+        let mut jitter = JitterBuffer::with_prebuffer(12, 20);
+        for session in [101, 102] {
+            jitter.prepare_transport_session(ExpectedAudioSession::Bound(session));
+            for seq in 0..2 {
+                let mut p = packet(seq, session);
+                p.audio_packet.as_mut().unwrap().buffer = vec![0; 480 * 2];
+                jitter.push(p);
+                assert_eq!(jitter.pop().is_some(), seq == 1);
+            }
+        }
+    }
+
+    #[test]
+    fn zero_prebuffer_plays_the_first_packet() {
+        let mut jitter = JitterBuffer::with_prebuffer(12, 0);
+        jitter.prepare_transport_session(ExpectedAudioSession::Bound(101));
+        jitter.push(packet(0, 101));
+        assert!(jitter.pop().is_some());
     }
 
     #[test]

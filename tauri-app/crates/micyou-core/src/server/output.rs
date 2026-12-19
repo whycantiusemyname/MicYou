@@ -175,6 +175,16 @@ impl AudioOutputHandle {
                     published.store(manager.queued_ms().to_bits(), Ordering::Relaxed);
                     match cmd {
                         Ok(AudioOutputCommand::Open(device, buffer_ms, reply)) => {
+                            // The GUI opens the device before the first session and
+                            // keeps it alive across stops. Resize on the next start.
+                            if manager.is_open()
+                                && recovery.target.as_ref().is_some_and(|(_, ms)| *ms != buffer_ms)
+                            {
+                                manager.close();
+                                recovery.stall = None;
+                                recovery.target = Some((device.clone(), buffer_ms));
+                                recovery.retry_at = Some(Instant::now() + REOPEN_BACKOFF_MIN);
+                            }
                             let ok = if manager.is_open() {
                                 true
                             } else {
@@ -228,7 +238,7 @@ impl AudioOutputHandle {
     }
 
     /// Blocking open of the output device. Idempotent: returns immediately if
-    /// the stream is already open.
+    /// the stream is already open with the requested buffer duration.
     pub fn ensure_open(&self, device: Option<String>, buffer_ms: usize) -> bool {
         let (reply_tx, reply_rx) = mpsc::channel();
         if self
